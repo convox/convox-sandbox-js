@@ -13,6 +13,7 @@ export {
   ConvoxValidationError,
 } from "./errors.js";
 export { FileSystem } from "./fs.js";
+export * as network from "./network.js";
 export { Process } from "./process.js";
 export { Sandbox } from "./sandbox.js";
 export type {
