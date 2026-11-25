@@ -116,6 +116,14 @@ export interface Target {
   isolation: string;
   runtime_class?: string;
   max_concurrent: number;
+  /** The largest sandbox this target accepts; missing from older consoles. */
+  max_resources?: TargetResources;
+}
+
+export interface TargetResources {
+  cpu: number;
+  memory: number;
+  disk: number;
 }
 
 export interface PortPreviewUrl {
