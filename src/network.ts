@@ -6,8 +6,8 @@
  * from a list gets 403 from the egress proxy; add that host.
  *
  * @example
- * import { network } from "@convox/sandbox";
- * await cx.create({ snapshot: "convox-python", domain_allow_list: network.combine(network.PYPI, ["api.openai.com"]) });
+ * import { network } from "@convox-dev/sandbox";
+ * await cx.create({ snapshot: "convox-python", domainAllowList: network.combine(network.PYPI, ["api.openai.com"]) });
  */
 
 /** The most hosts one sandbox's `domain_allow_list` may hold. */

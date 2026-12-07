@@ -45,12 +45,14 @@ export interface Resources {
   cpu?: number;
   memory?: number;
   disk?: number;
+  /** Not available yet: a value above 0 is refused with invalid_resources. */
   gpu?: number;
 }
 
 /** Create parameters. Pass image or snapshot, or neither for the default image. */
 export interface CreateSandboxParams {
   name?: string;
+  /** Rack id. */
   target?: string;
   image?: string;
   snapshot?: string;
@@ -113,7 +115,8 @@ export interface Target {
   name: string;
   enabled: boolean;
   default: boolean;
-  isolation: string;
+  /** "none" means the rack applies no network policy to sandboxes: they can reach other pods and the rack API. */
+  isolation: "none" | "standard" | "hardened" | (string & {});
   runtime_class?: string;
   max_concurrent: number;
   /** The largest sandbox this target accepts; missing from older consoles. */
