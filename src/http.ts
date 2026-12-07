@@ -3,12 +3,20 @@ import { ConvoxAPIError, ConvoxConnectionError, ConvoxTimeoutError, errorForStat
 
 export const RETRY_STATUSES = new Set([429, 502, 503, 504]);
 
+// A retryable status that carries one of the Console's error codes is retried only for these. Every other code
+// is a request that failed for good, and some leave something behind that a second attempt would hit. No code
+// at all means a proxy answered.
+export const RETRY_CODES = new Set(["", "rate_limited", "volume_busy", "agent_unavailable"]);
+
+// The first attempt is still running on the server. The same Idempotency-Key gets its result once it ends.
+const IN_PROGRESS_CODE = "idempotency_in_progress";
+
 export interface RequestOptions {
   params?: Record<string, string | undefined>;
   json?: unknown;
   body?: Uint8Array | string;
   headers?: Record<string, string>;
-  /** Retry on 429/5xx and network errors. Only for idempotent requests or ones with a reused Idempotency-Key. */
+  /** Retry on network errors, 429 and proxy 5xx. Only for idempotent requests or ones with a reused Idempotency-Key. */
   retry?: boolean;
   /** Seconds; overrides the configured request timeout. 0 means none. */
   timeout?: number;
@@ -30,6 +38,23 @@ export function backoff(attempt: number, retryAfter?: number): number {
   if (retryAfter !== undefined && retryAfter >= 0) return Math.min(retryAfter, 60) * 1000;
   const cap = Math.min(8, 0.5 * 2 ** (attempt - 1));
   return Math.random() * cap * 1000;
+}
+
+async function errorCode(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { error?: { code?: string } };
+    return (body && typeof body.error === "object" && body.error.code) || "";
+  } catch {
+    return "";
+  }
+}
+
+/** Milliseconds to wait before sending the request again, or undefined when it should not be sent again. */
+async function retryDelay(res: Response, attempt: number): Promise<number | undefined> {
+  if (res.status !== 409 && !RETRY_STATUSES.has(res.status)) return undefined;
+  const code = await errorCode(res.clone());
+  if (res.status === 409) return code === IN_PROGRESS_CODE ? Math.min(8, 2 ** attempt) * 1000 : undefined;
+  return RETRY_CODES.has(code) ? backoff(attempt, parseRetryAfter(res.headers.get("Retry-After"))) : undefined;
 }
 
 function parseRetryAfter(v: string | null): number | undefined {
@@ -123,9 +148,10 @@ export class Http {
         }
         throw err;
       }
-      if (RETRY_STATUSES.has(res.status) && attempt < attempts) {
+      const delay = attempt < attempts ? await retryDelay(res, attempt) : undefined;
+      if (delay !== undefined) {
         await res.body?.cancel();
-        await sleep(backoff(attempt, parseRetryAfter(res.headers.get("Retry-After"))));
+        await sleep(delay);
         continue;
       }
       await raiseForError(res);

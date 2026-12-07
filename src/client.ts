@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { resolveConfig, type ConvoxConfig } from "./config.js";
-import { ConvoxAPIError, ConvoxTimeoutError } from "./errors.js";
+import { ConvoxAPIError, ConvoxNotFoundError, ConvoxTimeoutError } from "./errors.js";
 import { Http, sleep } from "./http.js";
 import { Sandbox } from "./sandbox.js";
 import type { CreateSandboxParams, SandboxInfo, SandboxState, Target } from "./types.js";
@@ -108,7 +108,7 @@ export class Convox {
     );
   }
 
-  /** The cloud machines and racks sandboxes can run on. */
+  /** The racks sandboxes can run on. */
   async listTargets(): Promise<Target[]> {
     return (await this.http.json<{ items: Target[] }>("GET", "/apis/v1/targets", { retry: true })).items;
   }
@@ -139,7 +139,13 @@ export class Convox {
       }
       await sleep(delay);
       delay = Math.min(delay * 2, poll.max);
-      await sandbox.refreshData();
+      try {
+        await sandbox.refreshData();
+      } catch (err) {
+        // The API reads a deleted sandbox as not found; an ephemeral one is deleted when it stops.
+        if (!(err instanceof ConvoxNotFoundError) || !states.includes("destroyed")) throw err;
+        sandbox.update({ ...sandbox.info, state: "destroyed" });
+      }
     }
   }
 }

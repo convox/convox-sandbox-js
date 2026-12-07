@@ -1,18 +1,18 @@
-# @convox/sandbox
+# @convox-dev/sandbox
 
-Isolated sandboxes for AI agents, on Convox Cloud machines and your own racks. This is the TypeScript SDK; the
-Python SDK is `convox-sandbox`. Both use the same API (`console3/api/openapi/sandboxes.v1.yaml`, vendored in
-`spec/`).
+Isolated sandboxes for AI agents on your Convox racks. This is the TypeScript SDK; the Python SDK is
+[`convox-sandbox`](https://pypi.org/project/convox-sandbox/). Both use the same API, whose OpenAPI contract is in
+`spec/`.
 
 Node.js 18.17 or newer. No runtime dependencies.
 
 ```bash
-npm install @convox/sandbox
+npm install @convox-dev/sandbox
 export CONVOX_DEPLOY_KEY=...   # a deploy key with the Sandbox role
 ```
 
 ```ts
-import { Convox } from "@convox/sandbox";
+import { Convox } from "@convox-dev/sandbox";
 
 const cx = new Convox();
 const sandbox = await cx.create({ language: "python", labels: { agent: "demo" } });
@@ -40,11 +40,21 @@ try {
 Create parameters are camelCase (`autoStopInterval`, `networkAllowList`, `secrets`, `domainAllowList`, ...); they are
 sent as the API's snake_case fields.
 
-Configuration comes from `new Convox({...})`, then `CONVOX_DEPLOY_KEY`, `CONVOX_API_URL` and `CONVOX_TARGET`.
-Idempotent requests and creates (which carry an `Idempotency-Key`) are retried on 429, 502, 503, 504 and network
-errors. Errors are typed: `ConvoxAuthError`, `ConvoxNotFoundError`, `ConvoxConflictError`,
+Configuration comes from `new Convox({...})`, then `CONVOX_DEPLOY_KEY`, `CONVOX_API_URL` and `CONVOX_TARGET` (a
+rack id).
+
+Idempotent requests and creates (which carry an `Idempotency-Key`) are retried on network errors, on 429, and on
+502, 503 and 504 when the answer comes from a proxy or carries the code `rate_limited`, `volume_busy` or
+`agent_unavailable`. Any other error code is returned at once. A 409 `idempotency_in_progress` waits for the first
+attempt and asks again with the same key. Errors are typed: `ConvoxAuthError`, `ConvoxNotFoundError`, `ConvoxConflictError`,
 `ConvoxValidationError`, `ConvoxRateLimitError` (with `retryAfter`), `ConvoxServerError`,
 `ConvoxConnectionError` and `ConvoxTimeoutError`.
+
+`listTargets` reports each rack's `isolation`: `hardened`, `standard`, or `none` when the rack applies no network
+policy to sandboxes (`network_policy_enable` is not on, or it is not an AWS rack), in which case a sandbox can reach
+other pods and the rack API. `resources.gpu` is not available yet; a value above 0 is refused.
+
+Stopping an ephemeral sandbox deletes it, and `stop()` then leaves it in state `destroyed`.
 
 Not yet in this SDK (use the Python SDK or the API): sessions, terminals, git, snapshots, warm pools, SSH access and
 webhook management.
@@ -52,7 +62,7 @@ webhook management.
 ## Verifying webhooks
 
 ```ts
-import { verifySignature } from "@convox/sandbox";
+import { verifySignature } from "@convox-dev/sandbox";
 
 const event = verifySignature(rawBody, req.headers["x-convox-signature"], process.env.CONVOX_WEBHOOK_SECRET!);
 ```
@@ -63,10 +73,11 @@ Verify the raw body before parsing it. Deliveries older than five minutes are re
 
 ```bash
 npm install
-npm test                          # unit tests, mocked fetch
-npm run check-spec                # spec/ matches console3
-CONVOX_SANDBOX_DEVSERVER_BIN=/path/to/sandbox-devserver npm run test:integration
+npm test          # unit tests, mocked fetch
 ```
 
-Build the devserver with `TEST=true go build -mod=vendor -o /path/to/sandbox-devserver ./cmd/sandbox-devserver` in
-`console3`.
+### Releasing
+
+Publishing a GitHub Release whose tag is `vX.Y.Z` runs the tests and publishes that version to npm. The tag must
+match `version` in `package.json` (and `VERSION` in `src/config.ts`, which a test holds to it). A version that is
+already on npm cannot be published again.

@@ -74,7 +74,7 @@ describe("lifecycle", () => {
   it("retries a create with the same idempotency key", async () => {
     const m = mockFetch({
       "POST /apis/v1/sandboxes": [
-        json(503, { error: { code: "internal_error", message: "busy", request_id: "r" } }),
+        json(429, { error: { code: "rate_limited", message: "slow down", request_id: "r" } }),
         json(201, sandboxJson()),
       ],
     });
@@ -112,7 +112,7 @@ describe("lifecycle", () => {
       [`POST ${SB}/stop`]: json(202, sandboxJson("stopped")),
       [`POST ${SB}/start`]: json(202, sandboxJson("started")),
       [`DELETE ${SB}`]: json(200, sandboxJson("destroyed")),
-      "GET /apis/v1/targets": json(200, { items: [{ id: "m-1", kind: "machine", name: "m", enabled: true, default: true, isolation: "hardened", max_concurrent: 5 }] }),
+      "GET /apis/v1/targets": json(200, { items: [{ id: "r-1", kind: "rack", name: "prod", enabled: true, default: true, isolation: "hardened", max_concurrent: 5 }] }),
     });
     const cx = new Convox({ deployKey: "k", apiUrl: API, fetch: m.fetch });
     const sandbox = await cx.get(SID);

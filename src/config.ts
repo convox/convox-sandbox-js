@@ -8,11 +8,11 @@ export interface ConvoxConfig {
   deployKey?: string;
   /** Defaults to CONVOX_API_URL, then https://console.convox.com. */
   apiUrl?: string;
-  /** The cloud machine or rack new sandboxes run on. Defaults to CONVOX_TARGET. */
+  /** The rack new sandboxes run on. Defaults to CONVOX_TARGET. */
   target?: string;
   /** Seconds before one HTTP request gives up. */
   requestTimeout?: number;
-  /** Retries for idempotent requests on 429, 502, 503, 504 and network errors. */
+  /** Retries for idempotent requests on network errors, rate limits and gateway errors. */
   maxRetries?: number;
   /** Added to the User-Agent, e.g. "my-agent/1.2". */
   source?: string;
